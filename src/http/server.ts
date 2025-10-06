@@ -1,11 +1,12 @@
 import { env } from '@/env';
+import { verifyJwt } from '@/http/middlewares/verify-jwt';
 import { routes } from '@/http/routes';
 import fastifyCookie from '@fastify/cookie';
 import { fastifyCors } from '@fastify/cors';
 import fastifyJwt from '@fastify/jwt';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
-import { fastify, FastifyError } from 'fastify';
+import { fastify, FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler, ZodTypeProvider } from 'fastify-type-provider-zod';
 import z, { ZodError } from 'zod';
 
@@ -16,6 +17,19 @@ app.register(fastifyJwt, { secret: env.JWT_SECRET });
 app.register(fastifyCookie, {
   secret: env.JWT_SECRET,
   hook: 'preHandler',
+});
+
+app.decorate('authenticate', async (request: FastifyRequest, reply: FastifyReply) => {
+  try {
+    await verifyJwt(request);
+  } catch {
+    return reply.status(401).send({
+      error: {
+        code: 'unauthorized',
+        message: 'Token inválido ou expirado',
+      },
+    });
+  }
 });
 
 app.setValidatorCompiler(validatorCompiler);
